@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../js/timecalc.js';
-import { normalizeData, parseImport } from '../js/store.js';
-import { DEFAULT_DATA } from '../js/default-data.js';
+import { readFileSync } from 'node:fs';
+import { normalizeData, parseImport, addBuiltinClasses, initialSeeded } from '../js/store.js';
+import { DEFAULT_DATA, BUILTIN_CLASSES } from '../js/default-data.js';
 
 const S = 1000; // 1秒(ms)
 const M = 60 * S;
@@ -32,6 +33,71 @@ test('初期データの合計は70分', () => {
   const f = T.flatten(DEFAULT_DATA.classes[0]);
   assert.equal(T.totalSec(f), 70 * 60);
   assert.equal(f.length, 24);
+});
+
+// ---- 組み込みクラス（jiku-class-v2.json） ----
+const V2_FILE = JSON.parse(readFileSync(new URL('../jiku-class-v2.json', import.meta.url), 'utf8'));
+const V2 = V2_FILE.classes[0];
+
+test('初期データ：既存クラスを残し、新しいクラスを追加して選択中にする', () => {
+  assert.deepEqual(DEFAULT_DATA.classes.map((c) => c.id), ['c1', 'jiku-v2']);
+  assert.equal(DEFAULT_DATA.current, 'jiku-v2');
+  // jiku-class-v2.json と中身が同じ（写し間違いがない）
+  assert.deepEqual(DEFAULT_DATA.classes[1], V2);
+  assert.equal(T.totalSec(T.flatten(V2)), 70 * 60);
+});
+
+const oldUserData = () => normalizeData({
+  current: 'c1',
+  classes: [JSON.parse(JSON.stringify(DEFAULT_DATA.classes[0])), { id: 'my', name: '自作', sections: [] }],
+});
+
+test('古いデータの端末：新しいクラスが末尾に追加され、自作クラスも残る', () => {
+  const r = addBuiltinClasses(oldUserData(), initialSeeded());
+  assert.deepEqual(r.data.classes.map((c) => c.id), ['c1', 'my', 'jiku-v2']);
+  assert.deepEqual(r.added, ['jiku-v2']);
+  assert.deepEqual(r.data.classes[2], V2);
+  assert.deepEqual(r.seeded.sort(), ['c1', 'jiku-v2']);
+});
+
+test('古いデータの端末：c1 を消していても c1 は復活しない', () => {
+  const d = oldUserData();
+  d.classes = d.classes.filter((c) => c.id !== 'c1');
+  const r = addBuiltinClasses(d, initialSeeded());
+  assert.deepEqual(r.data.classes.map((c) => c.id), ['my', 'jiku-v2']);
+});
+
+test('同じidのクラスがすでにあれば重複させない（中身も上書きしない）', () => {
+  const d = oldUserData();
+  d.classes.push({ ...JSON.parse(JSON.stringify(V2)), name: '自分で直した版' });
+  const r = addBuiltinClasses(d, initialSeeded());
+  assert.equal(r.data.classes.filter((c) => c.id === 'jiku-v2').length, 1);
+  assert.equal(r.data.classes.find((c) => c.id === 'jiku-v2').name, '自分で直した版');
+  assert.deepEqual(r.added, []);
+});
+
+test('一度足したクラスは、消しても次に開いたとき復活しない', () => {
+  const r1 = addBuiltinClasses(oldUserData(), initialSeeded());
+  const d = { ...r1.data, classes: r1.data.classes.filter((c) => c.id !== 'jiku-v2') };
+  const r2 = addBuiltinClasses(d, r1.seeded);
+  assert.deepEqual(r2.added, []);
+  assert.ok(!r2.data.classes.some((c) => c.id === 'jiku-v2'));
+});
+
+test('2回目以降に開いても増えない', () => {
+  const r1 = addBuiltinClasses(oldUserData(), initialSeeded());
+  const r2 = addBuiltinClasses(r1.data, r1.seeded);
+  assert.equal(r2.data.classes.length, r1.data.classes.length);
+});
+
+test('組み込みクラスは id が重ならない', () => {
+  const ids = BUILTIN_CLASSES.map((b) => b.cls.id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('jiku-class-v2.json を貼り付けて読み込める（形式そのまま）', () => {
+  const d = parseImport(readFileSync(new URL('../jiku-class-v2.json', import.meta.url), 'utf8'));
+  assert.deepEqual(d, V2_FILE);
 });
 
 test('一時停止をはさんだ経過時間', () => {

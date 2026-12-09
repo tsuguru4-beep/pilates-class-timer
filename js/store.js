@@ -1,7 +1,8 @@
 // 端末内保存（localStorage）と、JSONの読み込み・形式チェック
-import { DEFAULT_DATA } from './default-data.js';
+import { DEFAULT_DATA, BUILTIN_CLASSES } from './default-data.js';
 
 const KEY_DATA = 'pilatesTimer.data.v1';
+const KEY_SEEDED = 'pilatesTimer.builtinSeeded.v1'; // この端末にすでに足した組み込みクラスのid
 const KEY_RUN = 'pilatesTimer.run.v1';
 const KEY_SETTINGS = 'pilatesTimer.settings.v1';
 
@@ -102,18 +103,54 @@ export function newClass() {
   };
 }
 
+/**
+ * 組み込みクラスのうち、まだこの端末に足していないものをクラス一覧の末尾に足す（純粋関数）。
+ * - 同じ id のクラスがすでにあれば足さない（重複させない）
+ * - 一度足した（または足す必要がなかった）クラスは seeded に記録し、使う人が消しても二度と足さない
+ * @returns {{ data, seeded: string[], added: string[] }}
+ */
+export function addBuiltinClasses(data, seededIds) {
+  const have = new Set(data.classes.map((c) => c.id));
+  const seeded = new Set(seededIds);
+  const classes = [...data.classes];
+  const added = [];
+  for (const { cls } of BUILTIN_CLASSES) {
+    if (seeded.has(cls.id)) continue;
+    seeded.add(cls.id);
+    if (have.has(cls.id)) continue;
+    const c = normalizeClass(deepCopy(cls), have);
+    classes.push(c);
+    added.push(c.id);
+  }
+  return { data: { ...data, classes }, seeded: [...seeded], added };
+}
+
+/** 記録がない端末（組み込みクラスの仕組みより前から使っている端末）は、最初の版のクラスだけ足し済みとみなす */
+export const initialSeeded = () => BUILTIN_CLASSES.filter((b) => b.since === 1).map((b) => b.cls.id);
+
 // ---- 保存・読み出し ----
 
+/** @returns {{ data, added: string[] }} added = 今回新しく足した組み込みクラスのid */
 export function loadData() {
-  const d = readJSON(KEY_DATA);
-  if (d) {
+  const raw = readJSON(KEY_DATA);
+  let data = null;
+  if (raw) {
     try {
-      return normalizeData(d);
+      data = normalizeData(raw);
     } catch (e) {
       console.warn('保存データが読めないため初期データを使います', e);
     }
   }
-  return defaultData();
+  if (!data) {
+    // はじめて使う端末：組み込みクラスすべて入り
+    writeJSON(KEY_SEEDED, BUILTIN_CLASSES.map((b) => b.cls.id));
+    return { data: defaultData(), added: [] };
+  }
+  const seeded = readJSON(KEY_SEEDED);
+  const r = addBuiltinClasses(data, Array.isArray(seeded) ? seeded : initialSeeded());
+  writeJSON(KEY_SEEDED, r.seeded);
+  if (r.added.length) writeJSON(KEY_DATA, r.data);
+  return { data: r.data, added: r.added };
 }
 
 export const saveData = (data) => writeJSON(KEY_DATA, data);

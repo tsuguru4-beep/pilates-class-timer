@@ -14,7 +14,8 @@ let clockOffset = DEBUG ? Number(localStorage.getItem(KEY_OFFSET) || 0) : 0;
 const now = () => Date.now() + clockOffset;
 
 // ---- 状態 ----
-let data = loadData();
+const boot = loadData();
+let data = boot.data;
 let settings = loadSettings();
 let flat = [];
 let run;
@@ -134,6 +135,8 @@ function disarm(btn) {
 // =====================================================================
 const SECTION_COLORS = ['#c58fbf', '#f2a96b', '#86b8a8', '#a9a3dc', '#dc9a9a', '#cfb46e', '#7fb0d6'];
 const secColor = (si) => SECTION_COLORS[si % SECTION_COLORS.length];
+/** 呼吸数は空や0なら表示しない */
+const hasBreath = (b) => b !== '' && b != null && Number(b) !== 0;
 
 function renderClassSelect(sel) {
   sel.innerHTML = data.classes.map((c) =>
@@ -159,7 +162,7 @@ function renderRunStatic() {
     $('#r-sec').textContent = item.section;
     $('#r-sec').style.setProperty('--sec', secColor(item.si));
     $('#r-name').textContent = item.n || '（項目名なし）';
-    $('#r-breath').textContent = item.b !== '' && item.b != null ? `${item.b}呼吸` : '';
+    $('#r-breath').textContent = hasBreath(item.b) ? `${item.b}呼吸` : '';
     $('#r-memo').textContent = item.c || '';
     card.classList.toggle('has-memo', !!item.c);
     const nx = flat[run.idx + 1];
@@ -229,7 +232,7 @@ function renderList(cls) {
     }
     html += `<li class="${cls2}" data-idx="${i}" style="--c:${secColor(it.si)}">
       <span class="li-time num">${T.fmtSec(it.start)}<small>${esc(T.clockAt(cls.start, it.start))}</small></span>
-      <span class="li-name">${esc(it.n || '（項目名なし）')}${it.b !== '' && it.b != null ? `<small>${esc(it.b)}呼吸</small>` : ''}</span>
+      <span class="li-name">${esc(it.n || '（項目名なし）')}${hasBreath(it.b) ? `<small>${esc(it.b)}呼吸</small>` : ''}</span>
       ${right}
     </li>`;
   });
@@ -660,6 +663,15 @@ function showView(name) {
 
 function init() {
   applyTheme();
+  // 新しい組み込みクラスが足されたら、それを選択中にする（クラスの進行中・一時停止中は切り替えない）
+  if (boot.added.length) {
+    const saved = loadRun();
+    const busy = saved && (saved.status === 'running' || saved.status === 'paused');
+    if (!busy) {
+      data.current = boot.added[boot.added.length - 1];
+      commitData();
+    }
+  }
   loadRunForCurrent();
   timeUpFired = isOver();
   setupRun();
@@ -671,9 +683,31 @@ function init() {
   showView(location.hash.slice(1));
   updateWakeLock();
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW登録に失敗', e));
-  }
+  setupUpdates();
+}
+
+/**
+ * アプリの更新：開いたとき・別のアプリから戻ったときに sw.js の更新を確認し、
+ * 新しい版が入ったら（クラスの進行中・一時停止中でなければ）読み込み直す。
+ */
+function setupUpdates() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const hadController = !!navigator.serviceWorker.controller; // はじめての訪問では読み込み直さない
+  let pendingReload = false;
+  const reloadIfIdle = () => {
+    if (run.status === 'running' || run.status === 'paused') { pendingReload = true; return; }
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) reloadIfIdle();
+  });
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      reg.update().catch(() => {});
+      if (pendingReload) reloadIfIdle();
+    });
+  }).catch((e) => console.warn('SW登録に失敗', e));
 }
 
 init();

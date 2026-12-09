@@ -1,7 +1,9 @@
 // オフライン用のキャッシュ。
-// ふだんの更新は何もしなくても次回起動時に反映されます。
-// ファイルを増やした・消したときは FILES を直して CACHE の番号を上げてください（古いキャッシュが消えます）。
-const CACHE = 'pilates-timer-v1';
+// 中身を変えて GitHub に上げたら、CACHE の番号を1つ上げてください。
+// → 端末は次に開いたとき（または別のアプリから戻ったとき）に新しい版を取り込み、
+//   クラスの進行中でなければ自動で読み込み直します（js/app.js の setupUpdates）。
+// ファイルを増やした・消したときは FILES も直してください。
+const CACHE = 'pilates-timer-v2';
 const FILES = [
   './',
   './index.html',
@@ -17,7 +19,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' … ブラウザに残っている古いファイルではなく、必ずサーバーから取る
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -30,7 +37,6 @@ self.addEventListener('activate', (event) => {
 });
 
 // キャッシュをすぐ返し（オフラインでも起動が速い）、裏でネットから最新版を取ってキャッシュを更新する。
-// → GitHub Pages を更新すると、次にアプリを開いたときから新しい版になる。
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
