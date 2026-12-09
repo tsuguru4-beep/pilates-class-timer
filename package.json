@@ -1,0 +1,10 @@
+﻿{
+  "name": "pilates-class-timer",
+  "private": true,
+  "type": "module",
+  "description": "ピラティスのグループクラス用 進行タイマー（ビルド不要。package.json はテスト用）",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "icons": "node tools/make-icons.mjs"
+  }
+}

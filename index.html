@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>クラス進行タイマー</title>
+  <meta name="description" content="ピラティスのグループクラス用 進行タイマー">
+  <meta name="theme-color" content="#2a1a2f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="進行タイマー">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab" data-view="run" role="tab">進行</button>
+      <button type="button" class="tab" data-view="edit" role="tab">構成の編集</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ===== 進行画面 ===== -->
+    <section id="view-run" class="view run-view">
+      <div class="run-grid">
+        <div class="col-main">
+          <div class="run-head">
+            <select id="r-class" class="class-select" aria-label="クラスを選ぶ"></select>
+            <div class="clocks">
+              <span>現在 <b id="r-now" class="num">--:--</b></span>
+              <span><span id="r-eta-label">終了見込み</span> <b id="r-eta" class="num">--:--</b></span>
+            </div>
+          </div>
+
+          <div class="elapsed-row">
+            <div class="elapsed num" id="r-elapsed-box">
+              <span id="r-elapsed">0:00</span><span class="slash">/</span><span id="r-target" class="target">70:00</span>
+            </div>
+            <div class="delta" id="r-delta">開始前</div>
+          </div>
+
+          <article class="card" id="r-card">
+            <div class="card-top">
+              <span class="card-sec" id="r-sec"></span>
+              <span class="card-breath" id="r-breath"></span>
+            </div>
+            <h1 class="card-name" id="r-name"></h1>
+            <div class="card-remain">
+              <span class="remain num" id="r-remain">0:00</span>
+              <span class="remain-label" id="r-remain-label">残り</span>
+            </div>
+            <div class="progress"><div class="progress-fill" id="r-prog"></div></div>
+            <p class="card-memo" id="r-memo"></p>
+          </article>
+
+          <div class="next" id="r-next"></div>
+
+          <div class="controls">
+            <button type="button" id="b-prev" class="ctl">◀︎ 前へ</button>
+            <button type="button" id="b-main" class="ctl primary">開始</button>
+            <button type="button" id="b-next" class="ctl">次へ ▶︎</button>
+          </div>
+          <div class="sub-controls">
+            <button type="button" id="b-reset" class="ghost">リセット</button>
+            <label class="toggle"><input type="checkbox" id="o-sound"> 音</label>
+            <span id="debug-tools" class="debug-tools" hidden>
+              <button type="button" class="ghost" data-shift="30">+30秒</button>
+              <button type="button" class="ghost" data-shift="300">+5分</button>
+              <button type="button" class="ghost" data-shift="0">時計を戻す</button>
+              <span id="debug-offset" class="num"></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="col-side">
+          <div class="timeline" aria-hidden="true">
+            <div class="tl-bar" id="tl-bar"></div>
+            <div class="tl-needle-track"><div class="tl-needle" id="tl-needle"></div></div>
+            <div class="tl-labels" id="tl-labels"></div>
+          </div>
+          <div class="list-head" id="r-list-head">全項目</div>
+          <ol class="item-list" id="r-list"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 構成の編集画面 ===== -->
+    <section id="view-edit" class="view edit-view" hidden>
+      <div class="edit-wrap">
+        <div class="picker">
+          <select id="e-select" aria-label="編集するクラス"></select>
+          <div class="picker-btns">
+            <button type="button" id="e-new">新規</button>
+            <button type="button" id="e-dup">複製</button>
+            <button type="button" id="e-del" class="danger">削除</button>
+          </div>
+        </div>
+
+        <div class="fields">
+          <label class="f-name">クラス名<input id="e-name" type="text" autocomplete="off"></label>
+          <label>開始時刻<input id="e-start" type="time"></label>
+          <label>予定の長さ（分）<input id="e-target" type="number" min="1" step="1" inputmode="numeric"></label>
+        </div>
+
+        <div class="total-bar" id="e-total"></div>
+
+        <div id="e-sections"></div>
+        <button type="button" id="e-add-sec" class="add-sec">＋ セクションを追加</button>
+
+        <details class="io">
+          <summary>JSONの書き出し・読み込み</summary>
+          <h2>書き出し</h2>
+          <p class="hint">全クラスのデータです。コピーしてメモ等に保存しておくと、機種変更や再インストールのときに戻せます。</p>
+          <button type="button" id="io-copy">JSONをコピー</button>
+          <textarea id="io-out" readonly rows="6"></textarea>
+          <h2>読み込み</h2>
+          <textarea id="io-in" rows="6" placeholder="ここにJSONを貼り付け"></textarea>
+          <div class="io-btns">
+            <button type="button" id="io-replace" class="danger">全体を置き換える</button>
+            <button type="button" id="io-append">クラスとして追加</button>
+          </div>
+          <p id="io-msg" class="io-msg" role="status"></p>
+        </details>
+        <p class="ver">編集は自動で保存されます</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
