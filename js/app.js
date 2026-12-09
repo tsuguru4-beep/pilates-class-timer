@@ -100,6 +100,14 @@ async function updateWakeLock() {
   }
 }
 
+// ---- 画面の明るさ（明るい / 暗い / 端末に合わせる） ----
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = settings.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : settings.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#1d1220' : '#fbf6f2');
+}
+
 // ---- 2回押しで実行 ----
 function twoTap(btn, armedText, action) {
   if (btn.dataset.armed) {
@@ -332,6 +340,13 @@ function setupRun() {
     if (settings.sound) { unlockAudio(); beep('switch'); }
   });
   $('#r-class').addEventListener('change', (ev) => selectClass(ev.target.value));
+  $('#o-theme').value = settings.theme;
+  $('#o-theme').addEventListener('change', (ev) => {
+    settings.theme = ev.target.value;
+    saveSettings(settings);
+    applyTheme();
+  });
+  darkQuery.addEventListener?.('change', applyTheme);
 
   if (DEBUG) {
     $('#debug-tools').hidden = false;
@@ -644,6 +659,7 @@ function showView(name) {
 }
 
 function init() {
+  applyTheme();
   loadRunForCurrent();
   timeUpFired = isOver();
   setupRun();

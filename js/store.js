@@ -119,5 +119,5 @@ export function loadData() {
 export const saveData = (data) => writeJSON(KEY_DATA, data);
 export const loadRun = () => readJSON(KEY_RUN);
 export const saveRun = (run) => writeJSON(KEY_RUN, run);
-export const loadSettings = () => ({ sound: true, ...(readJSON(KEY_SETTINGS) || {}) });
+export const loadSettings = () => ({ sound: true, theme: 'light', ...(readJSON(KEY_SETTINGS) || {}) });
 export const saveSettings = (s) => writeJSON(KEY_SETTINGS, s);

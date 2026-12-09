@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>クラス進行タイマー</title>
   <meta name="description" content="ピラティスのグループクラス用 進行タイマー">
-  <meta name="theme-color" content="#2a1a2f">
+  <meta name="theme-color" content="#fbf6f2">
+  <script>
+    // 描画前に色の設定を決めてちらつきを防ぐ（本体は js/app.js の applyTheme）
+    (function () {
+      var t = 'light';
+      try { t = (JSON.parse(localStorage.getItem('pilatesTimer.settings.v1') || '{}').theme) || 'light'; } catch (e) {}
+      if (t === 'auto') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -68,6 +77,13 @@
           <div class="sub-controls">
             <button type="button" id="b-reset" class="ghost">リセット</button>
             <label class="toggle"><input type="checkbox" id="o-sound"> 音</label>
+            <label class="toggle">画面
+              <select id="o-theme">
+                <option value="light">明るい</option>
+                <option value="dark">暗い</option>
+                <option value="auto">端末に合わせる</option>
+              </select>
+            </label>
             <span id="debug-tools" class="debug-tools" hidden>
               <button type="button" class="ghost" data-shift="30">+30秒</button>
               <button type="button" class="ghost" data-shift="300">+5分</button>
