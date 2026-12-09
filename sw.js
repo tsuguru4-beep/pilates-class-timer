@@ -3,7 +3,7 @@
 // → 端末は次に開いたとき（または別のアプリから戻ったとき）に新しい版を取り込み、
 //   クラスの進行中でなければ自動で読み込み直します（js/app.js の setupUpdates）。
 // ファイルを増やした・消したときは FILES も直してください。
-const CACHE = 'pilates-timer-v2';
+const CACHE = 'pilates-timer-v3';
 const FILES = [
   './',
   './index.html',

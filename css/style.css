@@ -244,6 +244,18 @@ body[data-status="paused"] .elapsed #r-elapsed { animation: blink 1.6s ease-in-o
 }
 body[data-status="finished"] .li-item { cursor: default; }
 
+/* スマホ・iPad縦：前へ／開始／次へ を画面の下に固定（項目名の長さでボタンの位置が動かないように） */
+@media (max-width: 1099px) and (orientation: portrait), (max-width: 899px) {
+  .run-view { padding-bottom: calc(var(--safe-b) + 104px); }
+  .controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 10px calc(var(--safe-r) + 14px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 14px);
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, .08);
+  }
+}
+
 /* iPad横・広い画面：2列 */
 @media (min-width: 900px) and (orientation: landscape), (min-width: 1100px) {
   .run-grid {
@@ -251,6 +263,7 @@ body[data-status="finished"] .li-item { cursor: default; }
     gap: 24px; height: calc(100dvh - 54px - var(--safe-t) - var(--safe-b));
   }
   .col-main { overflow: auto; }
+  .controls { margin-top: auto; } /* ボタンを左の列の下端にそろえ、位置を動かさない */
   .col-side { overflow: hidden; }
   .item-list { overflow-y: auto; flex: 1; padding: 2px 4px 2px 2px; -webkit-overflow-scrolling: touch; }
   .elapsed { font-size: clamp(48px, 9vh, 104px); }

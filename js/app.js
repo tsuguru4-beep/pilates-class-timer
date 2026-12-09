@@ -241,10 +241,21 @@ function renderList(cls) {
     html += `<li class="li-sum"><span>合計</span><span class="num">${T.fmtElapsed(run.accMs)}（予定 ${T.fmtSec(total / 1000)}、${T.fmtDiff(run.accMs - total)}）</span></li>`;
   }
   $('#r-list').innerHTML = html;
-  if (!finished) {
-    const cur = $('#r-list .cur');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
-  }
+  if (!finished) keepCurrentInList();
+}
+
+/**
+ * 一覧が独立してスクロールする画面（iPad横など）では、今の項目が見えるよう一覧の中だけを動かす。
+ * スマホ縦では一覧はページの一部なので何もしない（ページ全体が動いてボタンが画面外へ行かないように）。
+ */
+function keepCurrentInList() {
+  const list = $('#r-list');
+  const cur = list.querySelector('.cur');
+  if (!cur || list.scrollHeight <= list.clientHeight + 1) return;
+  const lr = list.getBoundingClientRect();
+  const cr = cur.getBoundingClientRect();
+  if (cr.top < lr.top) list.scrollTop += cr.top - lr.top - 8;
+  else if (cr.bottom > lr.bottom) list.scrollTop += cr.bottom - lr.bottom + 8;
 }
 
 function renderRunTick() {
